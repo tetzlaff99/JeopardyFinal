@@ -1,0 +1,1546 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#060A18">
+<title>Jeopardy · Profi-Edition</title>
+<style>
+:root{
+  --base:#060A18; --glass:rgba(255,255,255,.06); --glass2:rgba(255,255,255,.10); --line:rgba(255,255,255,.13);
+  --txt:#EEF3FB; --mut:#98A8C4; --ora:#FF7A3D; --yel:#FFD34D; --grn:#2EE59D; --red:#FF4D6D; --cy:#4FC3F7; --vio:#A78BFA;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;color:var(--txt);background:var(--base);
+  font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;touch-action:manipulation}
+body{overflow-x:hidden}
+button{font:inherit;cursor:pointer;border:0;color:inherit;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+
+/* ===== Hintergrund ===== */
+#bg{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.blob{position:absolute;width:60vmax;height:60vmax;border-radius:50%;filter:blur(90px);opacity:.55;mix-blend-mode:screen;animation:drift 26s ease-in-out infinite alternate}
+.b1{background:radial-gradient(circle,#FF6A2B 0%,transparent 65%);top:-25vmax;left:-15vmax}
+.b2{background:radial-gradient(circle,#2F7BFF 0%,transparent 65%);bottom:-30vmax;right:-15vmax;animation-duration:32s;animation-delay:-8s}
+.b3{background:radial-gradient(circle,#8B5CF6 0%,transparent 65%);top:20vh;left:35vw;width:45vmax;height:45vmax;animation-duration:38s;animation-delay:-14s;opacity:.4}
+@keyframes drift{0%{transform:translate(0,0) scale(1)}50%{transform:translate(8vw,6vh) scale(1.12)}100%{transform:translate(-6vw,10vh) scale(.95)}}
+.grid{position:absolute;inset:0;opacity:.35;
+  background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);
+  background-size:56px 56px;mask-image:radial-gradient(ellipse at center,#000 30%,transparent 80%);-webkit-mask-image:radial-gradient(ellipse at center,#000 30%,transparent 80%)}
+.atom{position:absolute;opacity:.16;animation:float 18s ease-in-out infinite alternate}
+.atom svg{width:100%;height:100%}
+.atom .orb{transform-origin:50px 50px;animation:spin 9s linear infinite}
+.atom .orb2{animation-duration:13s;animation-direction:reverse}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes float{to{transform:translateY(-4vh) rotate(8deg)}}
+
+/* ===== Grundgerüst ===== */
+.screen{position:relative;z-index:1;display:none;min-height:100vh;min-height:100dvh;padding:clamp(10px,2.2vh,24px) clamp(12px,2.4vw,36px)}
+.screen.active{display:flex;flex-direction:column}
+#board.active,#question.active{height:100vh;height:100dvh;overflow:hidden}
+.eyebrow{font-size:clamp(10px,.9vw,14px);letter-spacing:.28em;font-weight:800;color:var(--ora);text-transform:uppercase}
+h1{margin:0;font-weight:800;font-size:clamp(22px,2.6vw,44px)}
+.glass{background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.03));border:1px solid var(--line);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:22px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.btn{border-radius:14px;padding:12px 20px;font-weight:800;font-size:clamp(14px,1.1vw,18px);background:var(--glass2);border:1px solid var(--line);transition:transform .12s,background .15s}
+.btn:active{transform:scale(.96)}
+.btn:hover{background:rgba(255,255,255,.16)}
+.btn.ora{background:linear-gradient(135deg,#FF9A5A,#F0541E);border:0;box-shadow:0 8px 26px rgba(255,122,61,.35)}
+.btn:disabled{opacity:.35;cursor:default}
+
+/* ===== Setup ===== */
+#setup{align-items:center;justify-content:center;gap:clamp(12px,2.4vh,26px)}
+.hero{display:flex;align-items:center;gap:clamp(12px,2vw,28px);flex-wrap:wrap;justify-content:center;text-align:left}
+.hero h1{font-size:clamp(36px,5.2vw,86px);line-height:.95;letter-spacing:-.02em;
+  background:linear-gradient(120deg,#fff 20%,#FFB48F 55%,#9FD8FF 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tiles{display:flex;gap:8px}
+.el{width:clamp(50px,4.6vw,78px);aspect-ratio:.9;border-radius:12px;position:relative;display:flex;align-items:center;justify-content:center;
+  font-weight:900;font-size:clamp(22px,2.2vw,36px);border:2px solid var(--c);background:color-mix(in srgb,var(--c) 22%,transparent);
+  box-shadow:0 0 24px color-mix(in srgb,var(--c) 35%,transparent)}
+.el small{position:absolute;top:4px;left:6px;font-size:clamp(8px,.7vw,11px);font-weight:700;opacity:.85}
+.panel{width:min(980px,100%);padding:clamp(16px,2.4vw,30px)}
+.phead{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:12px;flex-wrap:wrap}
+.phead b{font-size:clamp(16px,1.4vw,22px)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{width:clamp(38px,3vw,48px);height:clamp(38px,3vw,48px);border-radius:12px;background:var(--glass2);border:1px solid var(--line);font-weight:800;font-size:18px}
+.seg button.on{background:linear-gradient(135deg,#FF9A5A,#F0541E);border-color:transparent}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px}
+.trow{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.tdot{width:20px;height:20px;border-radius:50%;flex:none;box-shadow:0 0 14px var(--c);background:var(--c)}
+.trow input{flex:1;min-width:0;background:transparent;border:0;color:var(--txt);font:inherit;font-size:clamp(16px,1.3vw,20px);font-weight:700;outline:none}
+.trow input::placeholder{color:#6F84A3}
+.opts{display:flex;gap:10px 22px;flex-wrap:wrap;align-items:center;margin-top:16px;color:var(--mut);font-size:clamp(13px,1vw,16px)}
+.opts select{background:#0E1730;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit}
+label.ck{display:flex;gap:8px;align-items:center;cursor:pointer}
+label.ck input{width:20px;height:20px;accent-color:var(--ora)}
+.foot{display:flex;justify-content:flex-end;gap:10px;margin-top:20px;flex-wrap:wrap}
+.foot .btn{font-size:clamp(16px,1.3vw,20px);padding:14px 26px}
+
+/* ===== Board ===== */
+.top{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:clamp(8px,1.4vh,16px);flex-wrap:wrap}
+.turn{display:flex;align-items:center;gap:12px}
+.chip{padding:6px 18px;border-radius:30px;font-weight:900;font-size:clamp(16px,1.8vw,30px);color:#0A1020;box-shadow:0 0 26px color-mix(in srgb,var(--c) 55%,transparent);background:var(--c)}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.tools .btn{padding:10px 14px}
+#grid{flex:1;display:grid;gap:clamp(5px,1vh,12px) clamp(5px,.8vw,12px);min-height:0}
+.cat{border-radius:14px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;
+  font-size:clamp(11px,1.25vw,21px);line-height:1.12;padding:6px;background:rgba(255,255,255,.06);border:1px solid var(--line);
+  border-bottom:4px solid var(--c);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.tile{position:relative;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:900;
+  font-size:clamp(20px,min(2.8vw,5vh),52px);color:#fff;min-height:0;overflow:hidden;
+  background:linear-gradient(150deg,color-mix(in srgb,var(--c) 88%,#fff 12%),color-mix(in srgb,var(--c) 62%,#000 38%));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 20px rgba(0,0,0,.3);transition:transform .15s,box-shadow .15s}
+.tile::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.18) 50%,transparent 65%);transform:translateX(-120%);transition:transform .6s}
+.tile:hover::after{transform:translateX(120%)}
+.tile:hover{transform:translateY(-3px)}
+.tile:active{transform:scale(.96)}
+.tile small{position:absolute;top:5px;left:8px;font-size:clamp(8px,.7vw,12px);font-weight:700;opacity:.8}
+.tile.used{background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px var(--line);color:transparent;cursor:default;transform:none}
+.tile.used::after{display:none}
+.mark{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  font-size:clamp(10px,.85vw,14px);font-weight:700;text-align:center;padding:4px}
+.mark b{font-size:clamp(16px,1.5vw,26px)}
+#scores{display:flex;gap:clamp(6px,1vw,14px);justify-content:center;margin-top:clamp(8px,1.4vh,16px);flex-wrap:wrap}
+.team{flex:1 1 150px;max-width:240px;display:flex;align-items:center;gap:12px;padding:8px 14px;border-radius:16px;
+  background:rgba(255,255,255,.05);border:1px solid var(--line);cursor:pointer;transition:.2s;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.team.on{border-color:var(--c);box-shadow:0 0 0 2px var(--c),0 0 30px color-mix(in srgb,var(--c) 45%,transparent)}
+.tube{width:22px;height:clamp(44px,7vh,80px);border:3px solid rgba(255,255,255,.75);border-top:none;border-radius:0 0 12px 12px;position:relative;overflow:hidden;flex:none}
+.tube::before{content:"";position:absolute;top:0;left:-6px;right:-6px;height:3px;background:rgba(255,255,255,.75)}
+.liq{position:absolute;left:0;right:0;bottom:0;background:var(--c);transition:height .9s cubic-bezier(.2,.8,.2,1);box-shadow:0 0 14px var(--c)}
+.tname{font-weight:800;font-size:clamp(12px,1.05vw,18px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tpts{font-weight:900;font-size:clamp(22px,2.2vw,38px);line-height:1}
+.tturn{font-size:10px;letter-spacing:.2em;font-weight:800;color:var(--c);height:12px}
+
+/* ===== Frage ===== */
+#question{align-items:center;gap:clamp(8px,1.6vh,18px)}
+.qhead{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.qcat{font-weight:800;font-size:clamp(14px,1.5vw,24px);color:var(--mut)}
+.badge{display:inline-block;padding:4px 12px;border-radius:20px;font-weight:900;font-size:clamp(12px,1vw,17px);margin-left:8px;background:var(--yel);color:#3A2600}
+.qval{font-weight:900;font-size:clamp(18px,1.9vw,32px)}
+.qcard{width:min(1400px,100%);flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  padding:3vh 4vw;position:relative;transition:box-shadow .3s,border-color .3s}
+.qcard.ok{border-color:var(--grn);box-shadow:0 0 0 3px var(--grn),0 0 80px rgba(46,229,157,.45)}
+.qcard.no{border-color:var(--red);box-shadow:0 0 0 3px var(--red),0 0 80px rgba(255,77,109,.45)}
+#qtext{font-size:clamp(24px,min(3.4vw,6vh),60px);font-weight:700;line-height:1.28}
+.dbl{position:absolute;top:-18px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#FFE27A,#FFB800);color:#3A2600;
+  padding:7px 24px;border-radius:30px;font-weight:900;letter-spacing:.1em;font-size:clamp(14px,1.5vw,24px);display:none;box-shadow:0 0 30px rgba(255,211,77,.6);white-space:nowrap}
+#result{display:none;margin-top:3vh;flex-direction:column;align-items:center;gap:1vh}
+#result .big{font-size:clamp(30px,min(4vw,7vh),72px);font-weight:900}
+#result .sol{font-size:clamp(20px,min(2.4vw,4.5vh),42px);font-weight:700}
+#result .lbl{font-size:clamp(13px,1.1vw,18px);color:var(--mut);font-weight:700;letter-spacing:.15em;text-transform:uppercase}
+#result .tol{color:var(--yel);font-size:clamp(14px,1.3vw,22px);font-weight:700}
+.qfoot{display:flex;align-items:center;justify-content:center;gap:clamp(14px,3vw,40px);width:100%;flex-wrap:wrap}
+.ring{position:relative;width:clamp(84px,min(9vw,15vh),150px);aspect-ratio:1}
+.ring svg{transform:rotate(-90deg);width:100%;height:100%}
+.ring .bgc{stroke:rgba(255,255,255,.12)}
+.ring .fg{stroke:var(--cy);transition:stroke-dashoffset 1s linear,stroke .3s;filter:drop-shadow(0 0 8px currentColor)}
+.ring .num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:clamp(24px,min(2.8vw,5vh),48px)}
+.ring.low .fg{stroke:var(--red)}
+.ring.low .num{color:var(--red);animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.12)}}
+.jbtn{min-width:clamp(170px,18vw,300px);padding:clamp(16px,2.6vh,28px) clamp(22px,2.4vw,44px);border-radius:20px;font-size:clamp(22px,2.2vw,38px);font-weight:900}
+.jbtn.ok{background:linear-gradient(135deg,#4BF0AE,#12B97A);color:#03251A;box-shadow:0 10px 30px rgba(46,229,157,.35)}
+.jbtn.no{background:linear-gradient(135deg,#FF7189,#D92E4E);box-shadow:0 10px 30px rgba(255,77,109,.35)}
+.jbtn.go{background:linear-gradient(135deg,#FF9A5A,#F0541E);box-shadow:0 10px 30px rgba(255,122,61,.35)}
+.jbtn:active{transform:scale(.95)}
+.back{font-size:14px;padding:10px 16px}
+.shake{animation:shake .45s}
+@keyframes shake{20%,60%{transform:translateX(-14px)}40%,80%{transform:translateX(14px)}}
+canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:7}
+
+/* ===== Ende ===== */
+#end{align-items:center;justify-content:center;text-align:center;gap:2vh}
+#podium{display:flex;align-items:flex-end;gap:2vw;margin:3vh 0 1vh}
+.pod{width:clamp(120px,15vw,250px);border-radius:18px 18px 0 0;display:flex;flex-direction:column;align-items:center;padding-top:14px;
+  background:linear-gradient(180deg,var(--c),color-mix(in srgb,var(--c) 50%,#000 50%));box-shadow:0 0 50px color-mix(in srgb,var(--c) 50%,transparent)}
+.pod .pl{font-size:clamp(40px,5vw,84px);font-weight:900;line-height:1}
+.pod .nm{font-size:clamp(14px,1.6vw,28px);font-weight:900;padding:6px 10px}
+.pod .pt{font-size:clamp(20px,2.4vw,40px);font-weight:900}
+#rest{color:var(--mut);font-size:clamp(14px,1.4vw,24px)}
+#scores.many{flex-wrap:nowrap;gap:6px}
+#scores.many .team{flex:1 1 0;min-width:0;max-width:none;padding:6px 8px;gap:6px}
+#scores.many .tube{width:14px;height:clamp(34px,5.5vh,60px);border-width:2px}
+#scores.many .tname{font-size:clamp(10px,.85vw,15px)}
+#scores.many .tpts{font-size:clamp(16px,1.6vw,28px)}
+#scores.many .tturn{font-size:8px;letter-spacing:.1em}
+#steal{display:none;margin-top:2vh;flex-direction:column;align-items:center;gap:10px}
+#steal .lbl{font-size:clamp(13px,1.1vw,18px);color:var(--yel);font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+#stealRow{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
+#stealRow button{padding:12px 20px;border-radius:14px;font-weight:900;font-size:clamp(15px,1.3vw,22px)}
+#stealOk{background:linear-gradient(135deg,#4BF0AE,#12B97A);color:#03251A}
+#stealNo{background:linear-gradient(135deg,#FF7189,#D92E4E)}
+#stealSkip{background:rgba(255,255,255,.1);border:1px solid var(--line)!important;font-size:clamp(12px,1vw,16px)!important}
+#peek{margin-top:3vh;font-size:clamp(20px,min(2.4vw,4.5vh),40px);font-weight:700;color:var(--yel);display:none}
+.adj{display:none;gap:4px;margin-top:4px}
+body.edit .adj{display:flex}
+.adj button{flex:1;min-width:0;padding:4px 0;border-radius:8px;font-weight:900;font-size:clamp(11px,.9vw,15px);background:rgba(255,255,255,.12);border:1px solid var(--line)}
+.adj button.m{color:var(--red)} .adj button.p{color:var(--grn)}
+body.edit #editBtn{background:linear-gradient(135deg,#FF9A5A,#F0541E);border:0}
+@media (max-height:620px){ .tube{display:none} .cat{padding:3px} }
+</style>
+</head>
+<body>
+<div id="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="grid"></div></div>
+<canvas id="fx"></canvas>
+
+<!-- ===== START ===== -->
+<section id="setup" class="screen active">
+  <div class="hero">
+    <div><div class="eyebrow">Allgemeinwissen · Profi-Edition</div><h1>Das große<br>Jeopardy</h1></div>
+    <div class="tiles" id="logoTiles"></div>
+  </div>
+  <div class="panel glass">
+    <div class="phead"><b>Teams</b><div class="seg" id="nSeg"></div></div>
+    <div class="tgrid" id="teamInputs"></div>
+    <div class="opts">
+      <span>Zeit pro Frage <select id="optTime"><option value="20">20 s</option><option value="30" selected>30 s</option><option value="45">45 s</option><option value="60">60 s</option><option value="0">ohne</option></select></span>
+      <label class="ck"><input type="checkbox" id="optMinus" checked> Punktabzug bei falscher Antwort</label>
+      <label class="ck"><input type="checkbox" id="optDouble" checked> Verstecktes Doppelt-Feld</label>
+      <label class="ck"><input type="checkbox" id="optSound" checked> Ton bei Zeitablauf</label>
+    </div>
+    <div class="foot">
+      <button class="btn fsBtn">⛶ Vollbild</button>
+      <button class="btn" id="resumeBtn" style="display:none">Spielstand fortsetzen</button>
+      <button class="btn ora" id="startBtn">Spiel starten ▶</button>
+    </div>
+  </div>
+</section>
+
+<!-- ===== BOARD ===== -->
+<section id="board" class="screen">
+  <div class="top">
+    <div><div class="eyebrow" id="roundLabel">Board 1</div>
+      <div class="turn"><span class="chip" id="turnChip">Team</span><h1>ist am Zug</h1></div></div>
+    <div class="tools">
+      <button class="btn" id="undoBtn">↶ Rückgängig</button>
+      <button class="btn" id="editBtn">± Punkte</button>
+      <button class="btn" id="prevBtn">◀</button>
+      <button class="btn" id="roundBtn">Board 2 ▶</button>
+      <button class="btn ora" id="endBtn">🏆 Siegerehrung</button>
+      <button class="btn fsBtn">⛶ Vollbild</button>
+      <button class="btn" id="resetBtn" title="Neues Spiel">⟲ Neu</button>
+    </div>
+  </div>
+  <div id="grid"></div>
+  <div id="scores"></div>
+</section>
+
+<!-- ===== FRAGE ===== -->
+<section id="question" class="screen">
+  <div class="qhead">
+    <div class="qcat" id="qcat"></div>
+    <span class="chip" id="qteam"></span>
+    <div class="qval" id="qval"></div>
+  </div>
+  <div class="qcard glass" id="qcard">
+    <div class="dbl" id="qdbl">★ DOPPELTE PUNKTE ★</div>
+    <div id="qtext"></div>
+    <div id="peek"></div>
+    <div id="result"><div class="big" id="rBig"></div><div class="lbl" id="rLbl"></div><div class="sol" id="rSol"></div><div class="tol" id="rTol"></div>
+      <div id="steal"><div class="lbl">Punkte klauen – reihum</div><div id="stealRow"><span class="chip" id="stealTeam"></span><button id="stealOk">✓ weiß es</button><button id="stealNo">✗ nein / falsch</button><button id="stealSkip">Keiner klaut</button></div></div></div>
+  </div>
+  <div class="qfoot" id="qfoot">
+    <div class="ring" id="ring">
+      <svg viewBox="0 0 120 120"><circle class="bgc" cx="60" cy="60" r="52" fill="none" stroke-width="10"/>
+        <circle class="fg" id="ringFg" cx="60" cy="60" r="52" fill="none" stroke-width="10" stroke-linecap="round"/></svg>
+      <div class="num" id="ringNum"></div>
+    </div>
+    <button class="jbtn ok" id="rightBtn">✓ Richtig</button>
+    <button class="jbtn no" id="wrongBtn">✗ Falsch</button>
+    <button class="jbtn go" id="nextBtn" style="display:none">Weiter ▶</button>
+    <button class="btn back" id="peekBtn">👁 Lösung</button>
+    <button class="btn back" id="cancelBtn">Zurück · Frage bleibt offen</button>
+  </div>
+</section>
+
+<!-- ===== ENDE ===== -->
+<section id="end" class="screen">
+  <div class="eyebrow">Siegerehrung</div>
+  <h1 style="font-size:clamp(30px,4vw,64px)">Und gewonnen hat …</h1>
+  <div id="podium"></div>
+  <div id="rest"></div>
+  <button class="btn" id="backBtn" style="margin-top:2vh">Zurück zum Board</button>
+</section>
+
+<script>
+/* ==========================================================================
+   FRAGEN – hier lassen sich alle Fragen und Lösungen bearbeiten.
+   Format: [Frage, Lösung]  oder bei Schätzfragen: ["Schätzfrage: …", Lösung, Toleranz]
+   ========================================================================== */
+const ROUNDS = [
+ {
+  "name": "Board 1",
+  "values": [
+   100,
+   200,
+   300,
+   400,
+   500
+  ],
+  "cats": [
+   {
+    "t": "Weltraum",
+    "c": "#FF7A3D",
+    "q": [
+     [
+      "Wie heißt die Raumfahrtbehörde der USA?",
+      "NASA"
+     ],
+     [
+      "Wie heißt der größte Mond des Saturn?",
+      "Titan"
+     ],
+     [
+      "Welcher Planet ist der heißeste unseres Sonnensystems?",
+      "Venus"
+     ],
+     [
+      "Wie hieß der erste künstliche Erdsatellit von 1957?",
+      "Sputnik 1"
+     ],
+     [
+      "Wie heißt die Galaxie, in der wir leben?",
+      "Die Milchstraße"
+     ]
+    ]
+   },
+   {
+    "t": "Erdkunde",
+    "c": "#3DDC97",
+    "q": [
+     [
+      "Welcher ist der kleinste der Ozeane?",
+      "Der Arktische Ozean"
+     ],
+     [
+      "Wie heißt der höchste Berg der Alpen?",
+      "Mont Blanc"
+     ],
+     [
+      "Welches Land hat als einziges eine nicht rechteckige Nationalflagge?",
+      "Nepal"
+     ],
+     [
+      "Welches ist das flächenmäßig größte Land Afrikas?",
+      "Algerien"
+     ],
+     [
+      "Welches Land hat die längste Küstenlinie der Welt?",
+      "Kanada"
+     ]
+    ]
+   },
+   {
+    "t": "Wirtschaft & Marken",
+    "c": "#4FC3F7",
+    "q": [
+     [
+      "Aus welchem Land stammt die Automarke Volvo?",
+      "Schweden"
+     ],
+     [
+      "Aus welchem Land stammt die Automarke Škoda?",
+      "Tschechien"
+     ],
+     [
+      "In welcher Stadt hat Volkswagen seinen Hauptsitz?",
+      "Wolfsburg"
+     ],
+     [
+      "Wofür steht der Markenname HARIBO?",
+      "Hans Riegel Bonn"
+     ],
+     [
+      "Was bedeutet der Markenname LEGO übersetzt?",
+      "Spiel gut"
+     ]
+    ]
+   },
+   {
+    "t": "Sportgeschichte",
+    "c": "#B388FF",
+    "q": [
+     [
+      "In welchem Land wurde Deutschland 2014 Fußball-Weltmeister?",
+      "Brasilien"
+     ],
+     [
+      "Wer schoss im WM-Finale 2014 das Siegtor?",
+      "Mario Götze"
+     ],
+     [
+      "Wie oft wurde Michael Schumacher Formel-1-Weltmeister?",
+      "7"
+     ],
+     [
+      "Welcher Deutsche gewann 1985 mit 17 Jahren Wimbledon?",
+      "Boris Becker"
+     ],
+     [
+      "Welcher Verein wurde 2024 als erster ungeschlagen Deutscher Fußballmeister?",
+      "Bayer 04 Leverkusen"
+     ]
+    ]
+   },
+   {
+    "t": "Weltrekorde",
+    "c": "#FF5C8A",
+    "q": [
+     [
+      "Welches ist das bevölkerungsreichste Land Afrikas?",
+      "Nigeria"
+     ],
+     [
+      "Welcher Fluss legt die längste Strecke innerhalb Deutschlands zurück?",
+      "Der Rhein"
+     ],
+     [
+      "In welchem Land liegt der höchste Wasserfall der Welt?",
+      "Venezuela"
+     ],
+     [
+      "Welches ist das meistverkaufte Buch der Welt?",
+      "Die Bibel"
+     ],
+     [
+      "Welches Tier ist das schnellste der Welt?",
+      "Der Wanderfalke"
+     ]
+    ]
+   },
+   {
+    "t": "???",
+    "c": "#FFD54F",
+    "q": [
+     [
+      "Wie viele Tiere jeder Art nahm Mose mit auf die Arche?",
+      "Keine – es war Noah"
+     ],
+     [
+      "Schätzfrage: Wie viele Tasten hat ein klassisches Klavier?",
+      "88",
+      "± 3"
+     ],
+     [
+      "In welchem Land stehen die meisten Pyramiden?",
+      "Im Sudan"
+     ],
+     [
+      "Aus welchem Land stammt die Kiwi-Frucht ursprünglich?",
+      "China"
+     ],
+     [
+      "Schätzfrage: Wie viele Mitgliedstaaten haben die Vereinten Nationen?",
+      "193",
+      "± 5"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "name": "Board 2",
+  "values": [
+   100,
+   200,
+   300,
+   400,
+   500
+  ],
+  "cats": [
+   {
+    "t": "Naturwissenschaft",
+    "c": "#FF7A3D",
+    "q": [
+     [
+      "Welches Gas macht den größten Anteil der Erdatmosphäre aus?",
+      "Stickstoff"
+     ],
+     [
+      "Welches Metall ist bei Raumtemperatur flüssig?",
+      "Quecksilber"
+     ],
+     [
+      "Welches ist das häufigste Element im Universum?",
+      "Wasserstoff"
+     ],
+     [
+      "Bei wie viel Grad Celsius liegt der absolute Nullpunkt?",
+      "−273,15 °C"
+     ],
+     [
+      "Welcher deutsche Physiker formulierte die Unschärferelation?",
+      "Werner Heisenberg"
+     ]
+    ]
+   },
+   {
+    "t": "Zeitgeschichte",
+    "c": "#3DDC97",
+    "q": [
+     [
+      "Wie hieß die Staatspartei der DDR (Abkürzung)?",
+      "SED"
+     ],
+     [
+      "In welchem Jahr wurde die Bundesrepublik Deutschland gegründet?",
+      "1949"
+     ],
+     [
+      "Welcher US-Präsident trat 1974 wegen der Watergate-Affäre zurück?",
+      "Richard Nixon"
+     ],
+     [
+      "Unter welchem Namen ist der Tag der alliierten Landung in der Normandie 1944 bekannt?",
+      "D-Day"
+     ],
+     [
+      "In welchem Jahr wurde der Euro als Bargeld eingeführt?",
+      "2002"
+     ]
+    ]
+   },
+   {
+    "t": "Tierwelt",
+    "c": "#4FC3F7",
+    "q": [
+     [
+      "Welcher Vogel legt die größten Eier?",
+      "Der Strauß"
+     ],
+     [
+      "Wie nennt man ein männliches Schaf?",
+      "Widder"
+     ],
+     [
+      "Wie nennt man ein männliches Reh?",
+      "Rehbock"
+     ],
+     [
+      "Wie nennt man ein Känguru-Junges?",
+      "Joey"
+     ],
+     [
+      "Welches Tier hat das größte Gehirn im gesamten Tierreich?",
+      "Der Pottwal"
+     ]
+    ]
+   },
+   {
+    "t": "Spiel & Freizeit",
+    "q": [
+     [
+      "Wie heißt das Brettspiel, bei dem man auf einer Insel Straßen und Siedlungen baut?",
+      "Catan"
+     ],
+     [
+      "Wie viele Felder hat ein Schachbrett?",
+      "64"
+     ],
+     [
+      "Wie heißt beim Poker die bestmögliche Hand?",
+      "Royal Flush"
+     ],
+     [
+      "Wie viele Felder hat das Spielbrett bei Monopoly?",
+      "40"
+     ],
+     [
+      "In welchem Land wurde das Computerspiel Tetris erfunden?",
+      "Sowjetunion"
+     ]
+    ],
+    "c": "#B388FF"
+   },
+   {
+    "t": "Sprache",
+    "c": "#FF5C8A",
+    "q": [
+     [
+      "Wie lautet die Mehrzahl von „Praxis“?",
+      "Praxen"
+     ],
+     [
+      "Wie nennt man die Lehre von der richtigen Schreibung?",
+      "Orthografie"
+     ],
+     [
+      "Wie nennt man Wörter, die gleich klingen, aber verschieden geschrieben werden, z. B. „Lerche“ und „Lärche“?",
+      "Homophone"
+     ],
+     [
+      "Wie nennt man einen Satz, der alle Buchstaben des Alphabets enthält?",
+      "Pangramm"
+     ],
+     [
+      "Aus welcher Sprache stammt das Wort „Roboter“?",
+      "Tschechisch"
+     ]
+    ]
+   },
+   {
+    "t": "???",
+    "c": "#FFD54F",
+    "q": [
+     [
+      "Welches Land hat einen roten Kreis auf weißem Grund als Flagge?",
+      "Japan"
+     ],
+     [
+      "Wie viele Planeten hat unser Sonnensystem?",
+      "8"
+     ],
+     [
+      "Wie viele Karten hat ein Skatblatt?",
+      "32"
+     ],
+     [
+      "Wie viele Nullen hat eine Billion?",
+      "12"
+     ],
+     [
+      "Welcher Buchstabe des Alphabets kommt in keinem Namen eines US-Bundesstaats vor?",
+      "Q"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "name": "Board 3",
+  "values": [
+   200,
+   400,
+   600,
+   800,
+   1000
+  ],
+  "cats": [
+   {
+    "t": "Körper & Medizin",
+    "c": "#FF7A3D",
+    "q": [
+     [
+      "Welches Organ filtert das Blut und bildet den Urin?",
+      "Die Niere"
+     ],
+     [
+      "Welche Blutgruppe gilt als Universalspender?",
+      "0 negativ"
+     ],
+     [
+      "Wie heißt das medizinische Fachgebiet für Hautkrankheiten?",
+      "Dermatologie"
+     ],
+     [
+      "An welcher Vitaminmangelkrankheit litten früher viele Seefahrer?",
+      "Skorbut"
+     ],
+     [
+      "Wie viele Zähne hat ein vollständiges Milchgebiss?",
+      "20"
+     ]
+    ]
+   },
+   {
+    "t": "Geschichte",
+    "c": "#3DDC97",
+    "q": [
+     [
+      "In welchem Jahr begann der Erste Weltkrieg?",
+      "1914"
+     ],
+     [
+      "Wie viele Jahre dauerte der Hundertjährige Krieg?",
+      "116 Jahre"
+     ],
+     [
+      "In welchem Jahr wurde das Deutsche Kaiserreich gegründet?",
+      "1871"
+     ],
+     [
+      "Welcher römische Feldherr überschritt 49 v. Chr. den Rubikon?",
+      "Gaius Julius Caesar"
+     ],
+     [
+      "Welcher Herrscher wurde im Jahr 800 in Rom zum Kaiser gekrönt?",
+      "Karl der Große"
+     ]
+    ]
+   },
+   {
+    "t": "Deutschland",
+    "c": "#4FC3F7",
+    "q": [
+     [
+      "Welches ist das flächenmäßig zweitgrößte Bundesland?",
+      "Niedersachsen"
+     ],
+     [
+      "Zu welchem Bundesland gehört die Insel Sylt?",
+      "Schleswig-Holstein"
+     ],
+     [
+      "In welcher Stadt steht die Porta Nigra?",
+      "Trier"
+     ],
+     [
+      "Welche ist die älteste Universität im heutigen Deutschland?",
+      "Heidelberg"
+     ],
+     [
+      "Welcher Bundeskanzler war am längsten im Amt?",
+      "Helmut Kohl"
+     ]
+    ]
+   },
+   {
+    "t": "Sport",
+    "c": "#B388FF",
+    "q": [
+     [
+      "Welche Farbe hat der obere mittlere der fünf olympischen Ringe?",
+      "Schwarz"
+     ],
+     [
+      "Wie viele Minuten reine Spielzeit hat ein NBA-Basketballspiel?",
+      "48"
+     ],
+     [
+      "In welcher Disziplin wurde der „Fosbury-Flop“ berühmt?",
+      "Hochsprung"
+     ],
+     [
+      "In welcher Sportart wird der Davis Cup ausgespielt?",
+      "Tennis"
+     ],
+     [
+      "Schätzfrage: Wie hoch ist ein Fußballtor?",
+      "2,44 m",
+      "± 5 cm"
+     ]
+    ]
+   },
+   {
+    "t": "Kunst & Kultur",
+    "c": "#FF5C8A",
+    "q": [
+     [
+      "Welcher Komponist war am Ende seines Lebens fast völlig taub?",
+      "Ludwig van Beethoven"
+     ],
+     [
+      "Wer malte „Die Sternennacht“?",
+      "Vincent van Gogh"
+     ],
+     [
+      "Welcher Maler schuf das Gemälde „Der Schrei“?",
+      "Edvard Munch"
+     ],
+     [
+      "Welcher Architekt entwarf die Sagrada Família in Barcelona?",
+      "Antoni Gaudí"
+     ],
+     [
+      "Welche Kunstrichtung begründeten Pablo Picasso und Georges Braque?",
+      "Kubismus"
+     ]
+    ]
+   },
+   {
+    "t": "???",
+    "c": "#FFD54F",
+    "q": [
+     [
+      "Welche Farbe hat die „Black Box“ eines Flugzeugs?",
+      "Orange"
+     ],
+     [
+      "Wie heißt die Angst vor engen Räumen?",
+      "Klaustrophobie"
+     ],
+     [
+      "Aus welcher Pflanze wird Tequila hergestellt?",
+      "Agave"
+     ],
+     [
+      "Wie viele Bundesländer hat Österreich?",
+      "9"
+     ],
+     [
+      "Welches Meerestier hat drei Herzen?",
+      "Der Oktopus"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "name": "Board 4",
+  "values": [
+   200,
+   400,
+   600,
+   800,
+   1000
+  ],
+  "cats": [
+   {
+    "t": "Technik",
+    "c": "#FF7A3D",
+    "q": [
+     [
+      "Wie heißt die kleinste Informationseinheit in der Informatik?",
+      "Bit"
+     ],
+     [
+      "Wer meldete 1886 das erste Automobil mit Verbrennungsmotor zum Patent an?",
+      "Carl Benz"
+     ],
+     [
+      "Wofür steht die Abkürzung „USB“?",
+      "Universal Serial Bus"
+     ],
+     [
+      "Wer gilt als Erfinder des World Wide Web?",
+      "Tim Berners-Lee"
+     ],
+     [
+      "In welchem Jahr kam das erste iPhone auf den Markt?",
+      "2007"
+     ]
+    ]
+   },
+   {
+    "t": "Politik & Wirtschaft",
+    "c": "#3DDC97",
+    "q": [
+     [
+      "In welcher Stadt hat die Europäische Zentralbank ihren Sitz?",
+      "Frankfurt am Main"
+     ],
+     [
+      "In welcher Stadt hat die NATO ihren Hauptsitz?",
+      "Brüssel"
+     ],
+     [
+      "Wie viele Mitglieder hat der UN-Sicherheitsrat?",
+      "15"
+     ],
+     [
+      "Wie viele EU-Staaten haben den Euro als Währung (Stand 2026)?",
+      "21"
+     ],
+     [
+      "Welches Land führte 1893 als erstes das Frauenwahlrecht auf nationaler Ebene ein?",
+      "Neuseeland"
+     ]
+    ]
+   },
+   {
+    "t": "Weltreisen",
+    "c": "#4FC3F7",
+    "q": [
+     [
+      "Welche Stadt trägt den Spitznamen „Big Apple“?",
+      "New York"
+     ],
+     [
+      "In welchem Land liegt die Inkastadt Machu Picchu?",
+      "Peru"
+     ],
+     [
+      "Wie heißt die Hauptstadt von Marokko?",
+      "Rabat"
+     ],
+     [
+      "In welchem Land liegt die antike Felsenstadt Petra?",
+      "Jordanien"
+     ],
+     [
+      "Welche Stadt ist der höchstgelegene Regierungssitz der Welt?",
+      "La Paz"
+     ]
+    ]
+   },
+   {
+    "t": "Musik",
+    "c": "#B388FF",
+    "q": [
+     [
+      "Wie viele Saiten hat eine klassische Gitarre?",
+      "6"
+     ],
+     [
+      "Aus welchem Land stammt die Band U2?",
+      "Irland"
+     ],
+     [
+      "Wie heißt das tiefste Streichinstrument im Orchester?",
+      "Kontrabass"
+     ],
+     [
+      "Welcher Komponist schrieb „Die vier Jahreszeiten“?",
+      "Antonio Vivaldi"
+     ],
+     [
+      "Aus welchem Land stammte der Komponist Frédéric Chopin?",
+      "Polen"
+     ]
+    ]
+   },
+   {
+    "t": "Mythen & Legenden",
+    "c": "#FF5C8A",
+    "q": [
+     [
+      "Welcher griechische Held war nur an der Ferse verwundbar?",
+      "Achilles"
+     ],
+     [
+      "Wie heißt der Göttervater der nordischen Mythologie?",
+      "Odin"
+     ],
+     [
+      "Welcher griechische Held musste zwölf Aufgaben erfüllen?",
+      "Herakles"
+     ],
+     [
+      "Wie heißt der dreiköpfige Hund, der den Eingang zur Unterwelt bewacht?",
+      "Kerberos"
+     ],
+     [
+      "Wie heißt der griechische Göttervater Zeus bei den Römern?",
+      "Jupiter"
+     ]
+    ]
+   },
+   {
+    "t": "???",
+    "c": "#FFD54F",
+    "q": [
+     [
+      "Welches Tier ist das Wappentier Berlins?",
+      "Der Bär"
+     ],
+     [
+      "Aus wie vielen Buchstaben besteht das griechische Alphabet?",
+      "24"
+     ],
+     [
+      "Welcher Kleinstaat liegt in den Pyrenäen zwischen Spanien und Frankreich?",
+      "Andorra"
+     ],
+     [
+      "Welcher Notenschlüssel wird auch G-Schlüssel genannt?",
+      "Violinschlüssel"
+     ],
+     [
+      "Schätzfrage: In welchem Jahr wurde die erste E-Mail verschickt?",
+      "1971",
+      "± 3 Jahre"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "name": "Board 5",
+  "values": [
+   200,
+   400,
+   600,
+   800,
+   1000
+  ],
+  "cats": [
+   {
+    "t": "Erfinder & Entdecker",
+    "c": "#FF7A3D",
+    "q": [
+     [
+      "Wer entwickelte die Relativitätstheorie?",
+      "Albert Einstein"
+     ],
+     [
+      "Wer verbesserte die Dampfmaschine so, dass sie zum Motor der Industrialisierung wurde?",
+      "James Watt"
+     ],
+     [
+      "Welcher Physiker entdeckte 1895 die nach ihm benannten Strahlen?",
+      "Wilhelm Conrad Röntgen"
+     ],
+     [
+      "Welcher Seefahrer leitete die erste Weltumsegelung, starb aber unterwegs?",
+      "Ferdinand Magellan"
+     ],
+     [
+      "Wer erfand den Blitzableiter?",
+      "Benjamin Franklin"
+     ]
+    ]
+   },
+   {
+    "t": "Antike",
+    "c": "#3DDC97",
+    "q": [
+     [
+      "In welcher Stadt steht das Kolosseum?",
+      "Rom"
+     ],
+     [
+      "Welches der sieben antiken Weltwunder steht heute noch?",
+      "Die Pyramiden von Gizeh"
+     ],
+     [
+      "Welcher römische Feldherr war Kleopatras Geliebter und Verbündeter gegen Octavian?",
+      "Marcus Antonius"
+     ],
+     [
+      "Wer war der Lehrer Alexanders des Großen?",
+      "Aristoteles"
+     ],
+     [
+      "Welche Stadt in Ägypten ließ Alexander der Große gründen?",
+      "Alexandria"
+     ]
+    ]
+   },
+   {
+    "t": "Wissenschaft im Alltag",
+    "c": "#4FC3F7",
+    "q": [
+     [
+      "Bei wie viel Grad Celsius siedet Wasser auf Meereshöhe?",
+      "100 °C"
+     ],
+     [
+      "Welches Vitamin bildet der Körper mithilfe von Sonnenlicht?",
+      "Vitamin D"
+     ],
+     [
+      "Wie heißt die Kraft, die einen in der Kurve scheinbar nach außen drückt?",
+      "Fliehkraft"
+     ],
+     [
+      "Wie heißt der Effekt, durch den die Sirene eines vorbeifahrenden Krankenwagens ihre Tonhöhe ändert?",
+      "Doppler-Effekt"
+     ],
+     [
+      "Welches Metall leitet elektrischen Strom am besten?",
+      "Silber"
+     ]
+    ]
+   },
+   {
+    "t": "Essen & Trinken",
+    "c": "#B388FF",
+    "q": [
+     [
+      "Aus welchem Land stammt der Käse Gouda?",
+      "Niederlande"
+     ],
+     [
+      "Welches Gewürz gilt als das teuerste der Welt?",
+      "Safran"
+     ],
+     [
+      "Woraus wird Sake hergestellt?",
+      "Aus Reis"
+     ],
+     [
+      "Wie heißt das japanische Gericht aus rohem Fisch, das ohne Reis serviert wird?",
+      "Sashimi"
+     ],
+     [
+      "Welches Gewürz gibt Currypulver seine gelbe Farbe?",
+      "Kurkuma"
+     ]
+    ]
+   },
+   {
+    "t": "Wort & Schrift",
+    "c": "#FF5C8A",
+    "q": [
+     [
+      "Wer schrieb den „Faust“?",
+      "Johann Wolfgang von Goethe"
+     ],
+     [
+      "Welche Brüder sammelten die „Kinder- und Hausmärchen“?",
+      "Die Brüder Grimm"
+     ],
+     [
+      "Wer schrieb die Dramen „Die Räuber“ und „Wilhelm Tell“?",
+      "Friedrich Schiller"
+     ],
+     [
+      "Welcher Autor lässt Gregor Samsa eines Morgens als Ungeziefer erwachen?",
+      "Franz Kafka"
+     ],
+     [
+      "Wer schrieb den Roman „Buddenbrooks“?",
+      "Thomas Mann"
+     ]
+    ]
+   },
+   {
+    "t": "???",
+    "c": "#FFD54F",
+    "q": [
+     [
+      "Welches Gewürz wird aus der Rinde eines Baumes gewonnen?",
+      "Zimt"
+     ],
+     [
+      "Welcher Planet hat die meisten bekannten Monde?",
+      "Saturn"
+     ],
+     [
+      "In welcher Einheit wird das Gewicht von Diamanten angegeben?",
+      "Karat"
+     ],
+     [
+      "Welche Farbe entsteht, wenn man alle Farben des Lichts mischt?",
+      "Weiß"
+     ],
+     [
+      "Schätzfrage: Wie viele Kilometer lang ist die Chinesische Mauer laut chinesischer Vermessung von 2012?",
+      "ca. 21 000 km",
+      "± 3000 km"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "name": "Board 6",
+  "values": [
+   200,
+   400,
+   600,
+   800,
+   1000
+  ],
+  "cats": [
+   {
+    "t": "Mensch & Medizin",
+    "c": "#FF7A3D",
+    "q": [
+     [
+      "Welche Blutzellen transportieren den Sauerstoff im Körper?",
+      "Rote Blutkörperchen"
+     ],
+     [
+      "Schätzfrage: Wie viele Liter Blut hat ein erwachsener Mensch?",
+      "ca. 5 Liter",
+      "± 1 Liter"
+     ],
+     [
+      "Welches Organ produziert Insulin?",
+      "Die Bauchspeicheldrüse"
+     ],
+     [
+      "Welcher ist der größte Muskel des Menschen?",
+      "Der große Gesäßmuskel"
+     ],
+     [
+      "Welcher deutsche Arzt entdeckte 1882 den Erreger der Tuberkulose?",
+      "Robert Koch"
+     ]
+    ]
+   },
+   {
+    "t": "Weltgeschichte",
+    "c": "#3DDC97",
+    "q": [
+     [
+      "Welcher französische Kaiser wurde bei Waterloo besiegt?",
+      "Napoleon"
+     ],
+     [
+      "In welchem Jahr begann die Französische Revolution?",
+      "1789"
+     ],
+     [
+      "Wer war die erste Premierministerin Großbritanniens?",
+      "Margaret Thatcher"
+     ],
+     [
+      "Welches Land kaufte 1867 Alaska?",
+      "Die USA"
+     ],
+     [
+      "In welchem Jahr eroberten die Osmanen Konstantinopel?",
+      "1453"
+     ]
+    ]
+   },
+   {
+    "t": "Geografie extrem",
+    "c": "#4FC3F7",
+    "q": [
+     [
+      "In welchem Land liegt der Kilimandscharo?",
+      "Tansania"
+     ],
+     [
+      "Welcher ist der längste Fluss Europas?",
+      "Die Wolga"
+     ],
+     [
+      "Welches ist die größte Insel der Erde?",
+      "Grönland"
+     ],
+     [
+      "Welches ist der flächenmäßig größte See der Erde?",
+      "Das Kaspische Meer"
+     ],
+     [
+      "Wie heißt die trockenste nicht polare Wüste der Erde?",
+      "Atacama"
+     ]
+    ]
+   },
+   {
+    "t": "Film & Fernsehen",
+    "c": "#B388FF",
+    "q": [
+     [
+      "Wie heißt der Hobbit, der den Einen Ring nach Mordor trägt?",
+      "Frodo"
+     ],
+     [
+      "Welcher Regisseur drehte „Der weiße Hai“ und „Jurassic Park“?",
+      "Steven Spielberg"
+     ],
+     [
+      "Welcher Autor erfand die Figur James Bond?",
+      "Ian Fleming"
+     ],
+     [
+      "Welcher Regisseur drehte „Titanic“ und „Avatar“?",
+      "James Cameron"
+     ],
+     [
+      "Welcher Schauspieler gewann für „Inglourious Basterds“ und „Django Unchained“ je einen Oscar?",
+      "Christoph Waltz"
+     ]
+    ]
+   },
+   {
+    "t": "Literatur",
+    "c": "#FF5C8A",
+    "q": [
+     [
+      "Wer schrieb „Romeo und Julia“?",
+      "William Shakespeare"
+     ],
+     [
+      "Welcher Autor erfand Sherlock Holmes?",
+      "Arthur Conan Doyle"
+     ],
+     [
+      "Wer schrieb „Krieg und Frieden“?",
+      "Leo Tolstoi"
+     ],
+     [
+      "Wer schrieb „Der kleine Prinz“?",
+      "Antoine de Saint-Exupéry"
+     ],
+     [
+      "Wer schrieb „Die unendliche Geschichte“?",
+      "Michael Ende"
+     ]
+    ]
+   },
+   {
+    "t": "???",
+    "c": "#FFD54F",
+    "q": [
+     [
+      "Welcher natürliche Stoff ist der härteste?",
+      "Diamant"
+     ],
+     [
+      "Wie heißt die Hauptstadt von Island?",
+      "Reykjavík"
+     ],
+     [
+      "Wie viele Streifen hat die Flagge der USA?",
+      "13"
+     ],
+     [
+      "Wie heißt die Hauptstadt von Norwegen?",
+      "Oslo"
+     ],
+     [
+      "Wie heißt die Hauptstadt der Schweiz – offiziell „Bundesstadt“?",
+      "Bern"
+     ]
+    ]
+   }
+  ]
+ }
+];
+const COLORS = ["#FF7A3D", "#4FC3F7", "#2EE59D", "#A78BFA", "#FFD34D", "#FF4D6D", "#5EEAD4", "#F472B6", "#93C5FD", "#A3E635"];
+const KEY = "jeopardy-profi-v5";
+let S = null, cur = null, tmr = null, tleft = 0, judged = false, nTeams = 4;
+const $ = id => document.getElementById(id);
+const esc = t => { const d = document.createElement("div"); d.textContent = t; return d.innerHTML; };
+function show(id){ document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === id)); scrollTo(0, 0); }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+function load(){ try{ return JSON.parse(localStorage.getItem(KEY)); }catch(e){ return null; } }
+
+/* ---------- Hintergrund: schwebende Atome ---------- */
+(function(){
+  const bg = $("bg");
+  const atom = c => `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="7" fill="${c}"/>
+    <g class="orb"><ellipse cx="50" cy="50" rx="44" ry="15" fill="none" stroke="${c}" stroke-width="2"/><circle cx="94" cy="50" r="4" fill="${c}"/></g>
+    <g class="orb orb2"><ellipse cx="50" cy="50" rx="15" ry="44" fill="none" stroke="${c}" stroke-width="2"/><circle cx="50" cy="6" r="4" fill="${c}"/></g></svg>`;
+  [[6,12,110,"#9FD8FF"],[84,8,80,"#FFB48F"],[72,70,140,"#C4B5FD"],[12,74,90,"#9FD8FF"],[46,86,70,"#FFB48F"]].forEach(([x,y,s,c],i) => {
+    const d = document.createElement("div"); d.className = "atom";
+    d.style.cssText = `left:${x}vw;top:${y}vh;width:${s}px;height:${s}px;animation-delay:${-i*4}s`;
+    d.innerHTML = atom(c); bg.appendChild(d);
+  });
+  $("logoTiles").innerHTML = [["6","C","#2EE59D"],["8","O","#FF7A3D"],["1","H","#4FC3F7"],["?","!","#FFD34D"]]
+    .map(([n,s,c]) => `<div class="el" style="--c:${c}"><small>${n}</small>${s}</div>`).join("");
+})();
+
+
+/* ---------- Vollbild ---------- */
+const FS = {
+  el: () => document.fullscreenElement || document.webkitFullscreenElement,
+  on(){ const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen;
+        if (f && !FS.el()) try{ const r = f.call(d); if (r && r.catch) r.catch(() => {}); }catch(e){} },
+  off(){ const f = document.exitFullscreen || document.webkitExitFullscreen; if (f && FS.el()) try{ f.call(document); }catch(e){} },
+  toggle(){ FS.el() ? FS.off() : FS.on(); },
+  sync(){ document.querySelectorAll(".fsBtn").forEach(b => b.textContent = FS.el() ? "✕ Vollbild beenden" : "⛶ Vollbild"); }
+};
+document.querySelectorAll(".fsBtn").forEach(b => b.onclick = FS.toggle);
+document.addEventListener("fullscreenchange", FS.sync); document.addEventListener("webkitfullscreenchange", FS.sync);
+
+/* ---------- Start ---------- */
+function drawSeg(){
+  $("nSeg").innerHTML = "";
+  for (let n = 1; n <= 10; n++){
+    const b = document.createElement("button"); b.textContent = n; b.className = n === nTeams ? "on" : "";
+    b.onclick = () => { nTeams = n; drawSeg(); drawTeams(); }; $("nSeg").appendChild(b);
+  }
+}
+function drawTeams(){
+  const old = [...document.querySelectorAll(".trow input")].map(i => i.value);
+  $("teamInputs").innerHTML = "";
+  for (let i = 0; i < nTeams; i++)
+    $("teamInputs").insertAdjacentHTML("beforeend", `<div class="trow"><span class="tdot" style="--c:${COLORS[i]}"></span>
+      <input maxlength="22" placeholder="Teamname ${i + 1}" value="${esc(old[i] || "")}"></div>`);
+}
+drawSeg(); drawTeams();
+if (load()) $("resumeBtn").style.display = "";
+$("resumeBtn").onclick = () => { FS.on(); S = load(); if (!S.hist) S.hist = []; renderBoard(); show("board"); };
+$("startBtn").onclick = () => { FS.on();
+  const names = [...document.querySelectorAll(".trow input")].map((i, k) => i.value.trim() || `Team ${k + 1}`);
+  const doubles = ROUNDS.map(R => $("optDouble").checked ? [Math.floor(Math.random() * R.cats.length), 1 + Math.floor(Math.random() * 4)] : null);
+  S = { teams: names.map((n, i) => ({ name: n, color: COLORS[i], pts: 0 })), turn: 0, round: 0, used: {}, doubles, hist: [],
+        minus: $("optMinus").checked, time: +$("optTime").value, sound: $("optSound").checked };
+  save(); renderBoard(); show("board");
+};
+
+/* ---------- Board ---------- */
+function renderBoard(){
+  const R = ROUNDS[S.round];
+  $("roundLabel").textContent = R.name + " von " + ROUNDS.length + (R.values[0] === 200 ? " · doppelte Punkte" : "");
+  $("roundBtn").textContent = S.round < ROUNDS.length - 1 ? `Board ${S.round + 2} ▶` : "Board 1 ▶"; $("prevBtn").disabled = S.round === 0;
+  const g = $("grid");
+  g.style.gridTemplateColumns = `repeat(${R.cats.length},minmax(0,1fr))`;
+  g.style.gridTemplateRows = `minmax(7vh,auto) repeat(${R.values.length},minmax(0,1fr))`;
+  g.innerHTML = "";
+  R.cats.forEach(c => g.insertAdjacentHTML("beforeend", `<div class="cat" style="--c:${c.c}">${esc(c.t)}</div>`));
+  let nr = S.round * 30;
+  R.values.forEach((v, i) => R.cats.forEach((c, ci) => {
+    nr++;
+    const k = `${S.round}-${ci}-${i}`, u = S.used[k];
+    const el = document.createElement("button");
+    el.className = "tile" + (u ? " used" : ""); el.style.setProperty("--c", c.c);
+    el.innerHTML = `<small>${nr}</small>${v}` +
+      (u ? `<div class="mark"><b style="color:${u.ok ? "var(--grn)" : "var(--red)"}">${u.ok ? "✓" : "✗"}</b><span style="color:${u.color}">${esc(u.team)}</span></div>` : "");
+    if (!u) el.onclick = () => openQ(S.round, ci, i);
+    g.appendChild(el);
+  }));
+  renderScores();
+}
+function renderScores(){
+  const t = S.teams[S.turn];
+  $("turnChip").textContent = t.name; $("turnChip").style.setProperty("--c", t.color);
+  const mx = Math.max(500, ...S.teams.map(x => x.pts));
+  $("scores").innerHTML = ""; $("scores").classList.toggle("many", S.teams.length > 6);
+  S.teams.forEach((tm, i) => {
+    const d = document.createElement("div");
+    d.className = "team" + (i === S.turn ? " on" : ""); d.style.setProperty("--c", tm.color);
+    d.innerHTML = `<div class="tube"><div class="liq" style="height:${Math.max(0, tm.pts) / mx * 100}%"></div></div>
+      <div style="min-width:0"><div class="tturn">${i === S.turn ? "AM ZUG" : ""}</div><div class="tname">${esc(tm.name)}</div><div class="tpts">${tm.pts}</div><div class="adj"><button class="m" data-d="-100">−100</button><button class="m" data-d="-50">−50</button><button class="p" data-d="50">+50</button><button class="p" data-d="100">+100</button></div></div>`;
+    d.querySelectorAll(".adj button").forEach(b => b.onclick = ev => { ev.stopPropagation(); adjust(i, +b.dataset.d); });
+    d.onclick = () => { if (document.body.classList.contains("edit")) return; S.turn = i; save(); renderScores(); };
+    $("scores").appendChild(d);
+  });
+  $("undoBtn").disabled = !S.hist.length;
+}
+$("roundBtn").onclick = () => { S.round = (S.round + 1) % ROUNDS.length; save(); renderBoard(); };
+$("prevBtn").onclick = () => { if (S.round > 0){ S.round--; save(); renderBoard(); } };
+let resetArmed = null;
+$("resetBtn").onclick = () => {
+  const b = $("resetBtn");
+  if (!resetArmed){ b.textContent = "Wirklich neu? Nochmal tippen"; b.classList.add("ora");
+    resetArmed = setTimeout(() => { resetArmed = null; b.textContent = "⟲ Neu"; b.classList.remove("ora"); }, 3000); return; }
+  try{ localStorage.removeItem(KEY); }catch(e){} location.reload();
+};
+function undo(){
+  if (!S || !S.hist.length) return;
+  const h = S.hist.pop();
+  S.teams.forEach((t, i) => t.pts = h.pts[i]); S.turn = h.turn; if (h.key) delete S.used[h.key]; if (h.key2) S.used[h.key2] = h.used; S.round = h.round;
+  save(); renderBoard(); show("board");
+}
+$("undoBtn").onclick = undo;
+function adjust(i, d){
+  S.hist.push({ pts: S.teams.map(x => x.pts), turn: S.turn, key: null, round: S.round });
+  S.teams[i].pts += d; save(); renderScores();
+}
+$("editBtn").onclick = () => { document.body.classList.toggle("edit"); $("editBtn").textContent = document.body.classList.contains("edit") ? "✓ Fertig" : "± Punkte"; };
+
+/* ---------- Frage ---------- */
+const CIRC = 2 * Math.PI * 52;
+function openQ(r, c, i){
+  const R = ROUNDS[r], cat = R.cats[c], q = cat.q[i];
+  const dbl = S.doubles && S.doubles[r] && S.doubles[r][0] === c && S.doubles[r][1] === i;
+  const PEN = [200, 400, 300, 200, 250];
+  cur = { r, c, i, val: R.values[i] * (dbl ? 2 : 1), pen: PEN[i] * (R.values[0] / 100) * (dbl ? 2 : 1), q };
+  const t = S.teams[S.turn];
+  $("qcat").innerHTML = esc(cat.t) + (q[2] ? `<span class="badge">Schätzfrage</span>` : "");
+  $("qval").innerHTML = cur.val + " Punkte" + (S.minus ? `<span style="display:block;font-size:.55em;color:var(--red);font-weight:800;text-align:right">falsch: −${cur.pen}</span>` : "");
+  $("qteam").textContent = t.name; $("qteam").style.setProperty("--c", t.color);
+  $("qdbl").style.display = dbl ? "block" : "none";
+  $("qtext").textContent = q[0].replace(/^Schätzfrage: /, "");
+  $("qcard").className = "qcard glass"; $("result").style.display = "none";
+  ["rightBtn", "wrongBtn", "cancelBtn", "peekBtn"].forEach(id => $(id).style.display = ""); $("nextBtn").style.display = "none";
+  $("peek").style.display = "none"; $("steal").style.display = "none"; $("peekBtn").textContent = "👁 Lösung";
+  $("ring").style.display = S.time ? "" : "none";
+  judged = false; show("question"); startTimer();
+}
+function startTimer(){
+  clearInterval(tmr);
+  const fg = $("ringFg"); fg.style.strokeDasharray = CIRC; $("ring").classList.remove("low");
+  if (!S.time) return;
+  tleft = S.time; fg.style.transition = "none"; fg.style.strokeDashoffset = 0; $("ringNum").textContent = tleft;
+  requestAnimationFrame(() => requestAnimationFrame(() => { fg.style.transition = ""; }));
+  tmr = setInterval(() => {
+    tleft--;
+    fg.style.strokeDashoffset = CIRC * (1 - Math.max(tleft, 0) / S.time);
+    $("ringNum").textContent = Math.max(tleft, 0);
+    if (tleft <= 5) $("ring").classList.add("low");
+    if (tleft <= 0){ clearInterval(tmr); if (S.sound) beep(); }
+  }, 1000);
+}
+function beep(){
+  try{
+    const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain();
+    o.type = "sine"; o.frequency.value = 660; o.connect(g); g.connect(a.destination);
+    g.gain.setValueAtTime(.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(.4, a.currentTime + .02);
+    g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + .7); o.start(); o.stop(a.currentTime + .75);
+  }catch(e){}
+}
+function judge(ok){
+  if (judged) return; judged = true; clearInterval(tmr);
+  const t = S.teams[S.turn];
+  S.hist.push({ pts: S.teams.map(x => x.pts), turn: S.turn, key: `${cur.r}-${cur.c}-${cur.i}`, round: cur.r });
+  const delta = ok ? cur.val : (S.minus ? -cur.pen : 0);
+  t.pts += delta;
+  S.used[`${cur.r}-${cur.c}-${cur.i}`] = { team: t.name, color: t.color, ok };
+  S.turn = (S.turn + 1) % S.teams.length;
+  save();
+  const q = cur.q;
+  $("rBig").textContent = ok ? `Richtig! +${delta}` : `Leider falsch ${delta < 0 ? delta : ""}`;
+  $("rBig").style.color = ok ? "var(--grn)" : "var(--red)";
+  $("rLbl").textContent = ok ? "" : "Die richtige Antwort";
+  $("rSol").textContent = q[1]; $("rSol").style.fontSize = ok ? "clamp(16px,min(1.8vw,3.4vh),30px)" : "";
+  $("rSol").style.color = ok ? "var(--mut)" : "#fff";
+  $("rTol").textContent = q[2] ? `Toleranz ${q[2]}` : "";
+  $("result").style.display = "flex";
+  $("qcard").classList.add(ok ? "ok" : "no");
+  ["rightBtn", "wrongBtn", "cancelBtn", "peekBtn"].forEach(id => $(id).style.display = "none"); $("peek").style.display = "none";
+  if (!ok && S.teams.length > 1){ const li = S.teams.indexOf(t); stealQ = []; for (let k = 1; k < S.teams.length; k++) stealQ.push((li + k) % S.teams.length); stealStep(); }
+  $("ring").style.display = "none"; $("nextBtn").style.display = "";
+  if (ok) confetti(t.color); else { $("qcard").classList.remove("shake"); void $("qcard").offsetWidth; $("qcard").classList.add("shake"); }
+}
+let stealQ = [];
+function stealStep(){
+  if (!stealQ.length){ $("steal").style.display = "none"; return; }
+  const tm = S.teams[stealQ[0]];
+  $("stealTeam").textContent = tm.name; $("stealTeam").style.setProperty("--c", tm.color);
+  $("steal").style.display = "flex";
+}
+$("stealNo").onclick = () => { stealQ.shift(); stealStep(); };
+$("stealSkip").onclick = () => { stealQ = []; stealStep(); };
+$("stealOk").onclick = () => {
+  if (!stealQ.length) return;
+  const tm = S.teams[stealQ[0]], k = `${cur.r}-${cur.c}-${cur.i}`;
+  S.hist.push({ pts: S.teams.map(x => x.pts), turn: S.turn, key: null, key2: k, used: S.used[k], round: cur.r });
+  tm.pts += cur.val; S.used[k] = { team: tm.name, color: tm.color, ok: true }; save();
+  stealQ = []; $("steal").style.display = "none";
+  $("rBig").textContent = `${tm.name} klaut +${cur.val}!`; $("rBig").style.color = tm.color;
+  $("qcard").classList.remove("no"); $("qcard").classList.add("ok"); confetti(tm.color);
+};
+$("peekBtn").onclick = () => {
+  const p = $("peek"), on = p.style.display !== "block";
+  p.textContent = cur.q[1] + (cur.q[2] ? `  (Toleranz ${cur.q[2]})` : ""); p.style.display = on ? "block" : "none";
+  $("peekBtn").textContent = on ? "🙈 Lösung verbergen" : "👁 Lösung";
+};
+function next(){ renderBoard(); show("board"); }
+$("rightBtn").onclick = () => judge(true);
+$("wrongBtn").onclick = () => judge(false);
+$("nextBtn").onclick = next;
+$("cancelBtn").onclick = () => { clearInterval(tmr); show("board"); };
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); undo(); return; }
+  if (e.key.toLowerCase() === "v" && !(e.target instanceof HTMLInputElement)){ FS.toggle(); return; }
+  if (!$("question").classList.contains("active")) return;
+  const k = e.key.toLowerCase();
+  if (!judged && k === "r") judge(true);
+  else if (!judged && k === "f") judge(false);
+  else if (judged && (k === "enter" || k === " ")){ e.preventDefault(); next(); }
+  else if (!judged && k === "escape"){ clearInterval(tmr); show("board"); }
+});
+
+/* ---------- Konfetti ---------- */
+const cv = $("fx"), cx = cv.getContext("2d"); let parts = [], raf = null;
+function sizeCv(){ cv.width = innerWidth; cv.height = innerHeight; } addEventListener("resize", sizeCv); sizeCv();
+function confetti(col, n = 170){
+  const cols = [col, "#FFD34D", "#4FC3F7", "#2EE59D", "#FFFFFF", "#A78BFA"];
+  for (let i = 0; i < n; i++) parts.push({ x: innerWidth / 2, y: innerHeight * .5, vx: (Math.random() - .5) * 20, vy: -Math.random() * 18 - 6,
+    s: 5 + Math.random() * 7, c: cols[i % cols.length], r: Math.random() * 6, vr: (Math.random() - .5) * .3, life: 0 });
+  if (!raf) loop();
+}
+function loop(){
+  cx.clearRect(0, 0, cv.width, cv.height);
+  parts.forEach(p => { p.vy += .45; p.x += p.vx; p.y += p.vy; p.vx *= .99; p.r += p.vr; p.life++;
+    cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.fillStyle = p.c; cx.fillRect(-p.s / 2, -p.s / 3, p.s, p.s / 1.6); cx.restore(); });
+  parts = parts.filter(p => p.y < cv.height + 40 && p.life < 240);
+  raf = parts.length ? requestAnimationFrame(loop) : (cx.clearRect(0, 0, cv.width, cv.height), null);
+}
+
+/* ---------- Siegerehrung ---------- */
+$("endBtn").onclick = () => {
+  const rank = [...S.teams].sort((a, b) => b.pts - a.pts);
+  const order = [1, 0, 2].filter(k => rank[k]);
+  const H = { 0: "36vh", 1: "28vh", 2: "22vh" };
+  $("podium").innerHTML = order.map(k => `<div class="pod" style="--c:${rank[k].color};height:${H[k]}">
+      <div class="pl">${k + 1}</div><div class="nm">${esc(rank[k].name)}</div><div class="pt">${rank[k].pts}</div></div>`).join("");
+  $("rest").innerHTML = rank.slice(3).map((t, i) => `${i + 4}. ${esc(t.name)} – ${t.pts} Punkte`).join(" · ");
+  show("end");
+  setTimeout(() => confetti(rank[0].color, 260), 300); setTimeout(() => confetti(rank[0].color, 200), 1100);
+};
+$("backBtn").onclick = () => { renderBoard(); show("board"); };
+</script>
+</body>
+</html>
